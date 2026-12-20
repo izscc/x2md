@@ -156,7 +156,7 @@ test("article translation scopes its title, uses Draft blocks, and bypasses nati
     assert.match(source, /translateArticleTextSegments[\s\S]+bodyBlocks\.forEach/);
     assert.match(source, /requestBackgroundTextTranslation[\s\S]{0,1800}replaceElementTextWithTranslation\(bodyBlocks\[paragraphIndex\], translatedText/);
     assert.doesNotMatch(source, /replaceElementTextWithTranslation\(block, translated\.translatedParagraphs\[index\]/);
-    assert.match(source, /querySelectorAll\('article\[data-testid=\"tweet\"\]'\)/);
+    assert.match(source, /querySelectorAll\('article\[data-testid=\"tweet\"\], \[role=\"article\"\]'\)/);
     assert.doesNotMatch(source, /isTwitterArticleTranslationScope\(document\)[\s\S]{0,250}document\.querySelector\(X_GROK_BUTTON_SELECTORS\)/);
     assert.match(source, /excludedAncestor && bodyEl\.contains\(excludedAncestor\)/);
     assert.match(source, /if \(target\.kind === "article"\) \{\s*const mainRendered = await translateArticleInPlace\(target\);\s*return mainRendered \? "translated" : "missing";/);
@@ -177,9 +177,9 @@ test("article toolbar buttons mount beside native controls without a floating fa
     assert.match(source, /function findTwitterArticleToolbarReference\s*\(/);
     assert.match(source, /querySelector\?\.\('\[data-testid="caret"\]'\)/);
     assert.match(source, /if \(caretIndex > 0\) return buttons\[caretIndex - 1\]/);
-    assert.match(source, /copyButton\.nextElementSibling !== translateButton \|\| translateButton\.nextElementSibling !== referenceButton/);
-    assert.match(source, /parent\.insertBefore\(copyButton, referenceButton\)/);
-    assert.match(source, /parent\.insertBefore\(translateButton, referenceButton\)/);
+    assert.match(source, /copyButton\.nextElementSibling !== translateButton \|\| translateButton\.nextElementSibling !== anchor/);
+    assert.match(source, /parent\.insertBefore\(copyButton, anchor\)/);
+    assert.match(source, /parent\.insertBefore\(translateButton, anchor\)/);
     assert.match(source, /isTwitterArticleTranslationScope\(article\)[\s\S]{0,180}findTwitterArticleToolbarReference\(article\)/);
     assert.doesNotMatch(source, /position:\s*"fixed"[\s\S]{0,500}X_INLINE_ACTIONS_CONTAINER_CLASS/);
 });
@@ -209,4 +209,53 @@ test("long-press auto translation owns its detail-page guard and pointer lifecyc
     assert.match(source, /xAutoTranslateDrainTimer/);
     assert.match(source, /scheduleAutoTranslateLoadedContent[\s\S]{0,500}isTwitterDetailOrArticlePage\(\)/);
     assert.doesNotMatch(source, /function enableAutoTranslateMode[\s\S]{0,400}isTwitterDetailOrArticlePage\(\)[\s\S]{0,400}findTwitterDetailOrArticlePage/);
+});
+
+test("XDS posts mount one copy/translate pair in the bottom action group", () => {
+    const children = [];
+    function button() {
+        return {
+            style: {},
+            className: "",
+            setAttribute() {},
+            addEventListener() {},
+            get nextElementSibling() { return children[children.indexOf(this) + 1] || null; },
+        };
+    }
+    const group = {
+        insertBefore(node, anchor) {
+            const index = children.indexOf(node);
+            if (index >= 0) children.splice(index, 1);
+            children.splice(children.indexOf(anchor), 0, node);
+            node.parentElement = group;
+        },
+    };
+    const cluster = { parentElement: group };
+    children.push(cluster);
+    const share = { className: "x-engagement-button", parentElement: cluster, closest: () => group };
+    const article = {
+        querySelector(selector) {
+            if (selector.startsWith(".")) return children.find(node => node.className?.includes(selector.slice(1))) || null;
+            return share;
+        },
+    };
+    const document = {
+        createElement: button,
+        querySelectorAll(selector) { return selector.includes('[role="article"]') ? [article] : []; },
+    };
+    const context = {
+        module: { exports: {} },
+        require: require("node:module").createRequire(path.join(__dirname, "..", "x-translation-ui.js")),
+        document,
+        isTwitterLikePage: () => true,
+    };
+    require("node:vm").runInNewContext(fs.readFileSync(path.join(__dirname, "..", "x-translation-ui.js"), "utf8"), context);
+    context.module.exports.mount();
+    context.module.exports.mount();
+    assert.equal(children.length, 3);
+    assert.match(children[0].className, /__x2md_x_inline_copy_button/);
+    assert.match(children[1].className, /__x2md_x_inline_translate_button/);
+    assert.equal(children[2], cluster);
+    const source = fs.readFileSync(path.join(__dirname, "..", "x-translation-ui.js"), "utf8");
+    assert.match(source, /\[data-testid="tweetText"\], \[id\$="-text"\]/);
 });

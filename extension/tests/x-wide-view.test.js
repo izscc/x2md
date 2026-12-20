@@ -125,3 +125,8 @@ test("XDS wide view expands the native main-column variable and removes the side
     assert.match(css, /html\.x2md-wide-view \[data-app-frame\] div:has\(> main\)\s*\{\s*grid-template-columns:\s*minmax\(0, 1fr\) !important/);
     assert.match(css, /html\.x2md-wide-view \[data-app-frame\] main \+ aside\s*\{\s*display:\s*none !important/);
 });
+
+test("repost action and count are hidden in XDS and legacy bottom toolbars", () => {
+    assert.match(css, /\[data-engagement-action="retweet"\]/);
+    assert.match(css, /\[role="group"\] > div:has\(\[data-testid="retweet"\], \[data-testid="unretweet"\]\)\s*\{\s*display: none !important/);
+});

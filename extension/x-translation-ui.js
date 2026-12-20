@@ -78,7 +78,7 @@
         }
 
         const ctx = article || document;
-        const tweetText = ctx.querySelector('[data-testid="tweetText"]')?.innerText?.trim();
+        const tweetText = findMainTweetTextElement(ctx)?.innerText?.trim();
         if (tweetText) return stripLeadingReplyMentions(tweetText);
 
         const fallback = extractTweetTextBasic(ctx);
@@ -435,7 +435,7 @@
 
     function findMainTweetTextElement(article, options = {}) {
         const ctx = article || document;
-        for (const el of ctx.querySelectorAll('[data-testid="tweetText"]')) {
+        for (const el of ctx.querySelectorAll('[data-testid="tweetText"], [id$="-text"]')) {
             if (!options.includeQuote && el.closest('[data-testid="simpleTweet"]')) continue;
             if (!options.includeQuote && el.closest('[data-x2md-quote-container="1"]')) continue;
             if (el.closest(`.${X_INLINE_TRANSLATION_BLOCK_CLASS}`)) continue;
@@ -1724,9 +1724,12 @@
         return null;
     }
 
-    function ensureTwitterInlineButtonPair(article, referenceButton) {
-        const parent = referenceButton?.parentElement;
+    function ensureTwitterInlineButtonPair(article, referenceButton, actionGroup) {
+        const parent = actionGroup || referenceButton?.parentElement;
         if (!parent) return false;
+        let anchor = referenceButton;
+        while (anchor && anchor.parentElement !== parent) anchor = anchor.parentElement;
+        if (!anchor) return false;
 
         let copyButton = article.querySelector(`.${X_INLINE_COPY_BUTTON_CLASS}`);
         let translateButton = article.querySelector(`.${X_INLINE_TRANSLATE_BUTTON_CLASS}`);
@@ -1739,9 +1742,9 @@
 
         if (!copyButton) copyButton = buildTwitterInlineCopyButton(referenceButton);
         if (!translateButton) translateButton = buildTwitterInlineTranslateButton(referenceButton);
-        if (copyButton.nextElementSibling !== translateButton || translateButton.nextElementSibling !== referenceButton) {
-            parent.insertBefore(copyButton, referenceButton);
-            parent.insertBefore(translateButton, referenceButton);
+        if (copyButton.nextElementSibling !== translateButton || translateButton.nextElementSibling !== anchor) {
+            parent.insertBefore(copyButton, anchor);
+            parent.insertBefore(translateButton, anchor);
         }
         return true;
     }
@@ -1753,7 +1756,13 @@
             return;
         }
 
-        document.querySelectorAll('article[data-testid="tweet"]').forEach((article) => {
+        document.querySelectorAll('article[data-testid="tweet"], [role="article"]').forEach((article) => {
+            const shareButton = article.querySelector('[data-engagement-action="share"], [data-testid="share"], button[aria-label="分享"], button[aria-label="Share post"]');
+            const actionGroup = shareButton?.closest('[role="group"]');
+            if (actionGroup) {
+                ensureTwitterInlineButtonPair(article, shareButton, actionGroup);
+                return;
+            }
             if (isTwitterArticleTranslationScope(article)) {
                 const referenceButton = findTwitterArticleToolbarReference(article);
                 if (referenceButton) ensureTwitterInlineButtonPair(article, referenceButton);

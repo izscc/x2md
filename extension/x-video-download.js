@@ -133,9 +133,8 @@
         button.setAttribute("aria-label", mediaType === "audio" ? "下载录音" : "下载视频");
         button.title = mediaType === "audio" ? "下载录音；长按仅检测并下载 CC 字幕" : "下载视频；长按仅检测并下载 CC 字幕";
         button.innerHTML = `
-            <span dir="ltr" style="display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:32px;padding:0 6px;line-height:32px;">
+            <span dir="ltr" style="display:inline-flex;align-items:center;justify-content:center;width:32px;min-height:32px;line-height:32px;">
                 <svg viewBox="0 0 24 24" aria-hidden="true" style="width:19px;height:19px;display:block;fill:currentColor;"><path d="M11 3h2v10.17l3.59-3.58L18 11l-6 6-6-6 1.41-1.41L11 13.17V3Zm-6 16h14v2H5v-2Z"/></svg>
-                <span data-x2md-download-label style="font-size:14px;line-height:32px;">${mediaType === "audio" ? "Download Audio" : "Download"}</span>
             </span>
         `;
         button.addEventListener("mouseenter", () => {

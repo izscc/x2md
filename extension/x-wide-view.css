@@ -41,6 +41,12 @@ html.x2md-wide-view #__x2md_wide_view_toggle {
     width: 16px;
 }
 
+/* Keep the post action row compact in both normal and wide layouts. */
+:is(article[data-testid="tweet"], [role="article"]) [data-engagement-action="retweet"],
+:is(article[data-testid="tweet"], [role="article"]) [role="group"] > div:has([data-testid="retweet"], [data-testid="unretweet"]) {
+    display: none !important;
+}
+
 @media (min-width: 1200px) {
     /* X's XDS layout no longer exposes primaryColumn/sidebarColumn test IDs. */
     html.x2md-wide-view [data-app-frame] {

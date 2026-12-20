@@ -23,3 +23,10 @@ test("video download rejects synthetic clicks and untrusted message sources", ()
     assert.match(background, /url\.hostname\s*===\s*["']video\.twimg\.com["']/);
     assert.ok(manifest.host_permissions.includes("https://video.twimg.com/*"));
 });
+
+test("download action is icon-only but keeps its accessible name and tooltip", () => {
+    const source = fs.readFileSync(path.join(__dirname, "..", "x-video-download.js"), "utf8");
+    assert.doesNotMatch(source, /data-x2md-download-label|>Download(?: Audio)?</);
+    assert.match(source, /setAttribute\("aria-label", mediaType === "audio" \? "下载录音" : "下载视频"\)/);
+    assert.match(source, /长按仅检测并下载 CC 字幕/);
+});
