@@ -42,6 +42,20 @@ html.x2md-wide-view #__x2md_wide_view_toggle {
 }
 
 @media (min-width: 1200px) {
+    /* X's XDS layout no longer exposes primaryColumn/sidebarColumn test IDs. */
+    html.x2md-wide-view [data-app-frame] {
+        --x-main-column-width: min(900px, calc(100vw - 420px)) !important;
+        --x-timeline-max-width: var(--x-main-column-width) !important;
+    }
+
+    html.x2md-wide-view [data-app-frame] div:has(> main) {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+
+    html.x2md-wide-view [data-app-frame] main + aside {
+        display: none !important;
+    }
+
     html.x2md-wide-view [data-testid="sidebarColumn"] {
         display: none !important;
     }

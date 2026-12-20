@@ -63,53 +63,65 @@ test("wide view leaves native single-media geometry intact and persists its stat
 });
 
 test("wide view asks X to remeasure media after each layout mode change", () => {
-    const rootClasses = new Set();
-    let mountedButton = null;
-    let resizeEvents = 0;
-    const button = {
-        addEventListener(type, listener) {
-            if (type === "click") this.click = listener;
-        },
-        setAttribute() {},
-    };
-    const document = {
-        body: { appendChild(node) { mountedButton = node; } },
-        createElement() { return button; },
-        documentElement: {
-            classList: {
-                contains(name) { return rootClasses.has(name); },
-                toggle(name, enabled) {
-                    if (enabled) rootClasses.add(name);
-                    else rootClasses.delete(name);
+    for (const layoutSelector of ['[data-testid="primaryColumn"]', '[data-app-frame] main']) {
+        const rootClasses = new Set();
+        let mountedButton = null;
+        let resizeEvents = 0;
+        const button = {
+            addEventListener(type, listener) {
+                if (type === "click") this.click = listener;
+            },
+            setAttribute() {},
+        };
+        const document = {
+            body: { appendChild(node) { mountedButton = node; } },
+            createElement() { return button; },
+            documentElement: {
+                classList: {
+                    contains(name) { return rootClasses.has(name); },
+                    toggle(name, enabled) {
+                        if (enabled) rootClasses.add(name);
+                        else rootClasses.delete(name);
+                    },
                 },
             },
-        },
-        getElementById() { return mountedButton; },
-        querySelector() { return {}; },
-    };
+            getElementById() { return mountedButton; },
+            querySelector(selector) {
+                return selector.split(", ").includes(layoutSelector) ? {} : null;
+            },
+        };
 
-    vm.runInNewContext(script, {
-        chrome: {
-            storage: {
-                local: {
-                    get(_defaults, callback) { callback({ x2md_x_wide_view_enabled: true }); },
-                    set() {},
+        vm.runInNewContext(script, {
+            chrome: {
+                storage: {
+                    local: {
+                        get(_defaults, callback) { callback({ x2md_x_wide_view_enabled: true }); },
+                        set() {},
+                    },
                 },
             },
-        },
-        document,
-        Event: class Event { constructor(type) { this.type = type; } },
-        location: { hostname: "x.com" },
-        MutationObserver: class MutationObserver { observe() {} },
-        requestAnimationFrame(callback) { callback(); },
-        window: {
-            dispatchEvent(event) {
-                if (event.type === "resize") resizeEvents += 1;
+            document,
+            Event: class Event { constructor(type) { this.type = type; } },
+            location: { hostname: "x.com" },
+            MutationObserver: class MutationObserver { observe() {} },
+            requestAnimationFrame(callback) { callback(); },
+            window: {
+                dispatchEvent(event) {
+                    if (event.type === "resize") resizeEvents += 1;
+                },
             },
-        },
-    });
+        });
 
-    assert.equal(resizeEvents, 1, "enabling wide view must invalidate X's stale media measurements");
-    button.click();
-    assert.equal(resizeEvents, 2, "returning to narrow view must also remeasure media");
+        assert.equal(resizeEvents, 1, "enabling wide view must invalidate X's stale media measurements");
+        assert.equal(mountedButton, button, `wide-view toggle must mount on ${layoutSelector}`);
+        button.click();
+        assert.equal(resizeEvents, 2, "returning to narrow view must also remeasure media");
+    }
+});
+
+test("XDS wide view expands the native main-column variable and removes the sidebar grid track", () => {
+    assert.match(css, /--x-timeline-max-width:\s*var\(--x-main-column-width\) !important/);
+    assert.match(css, /html\.x2md-wide-view \[data-app-frame\]\s*\{\s*--x-main-column-width:\s*min\(900px, calc\(100vw - 420px\)\) !important/);
+    assert.match(css, /html\.x2md-wide-view \[data-app-frame\] div:has\(> main\)\s*\{\s*grid-template-columns:\s*minmax\(0, 1fr\) !important/);
+    assert.match(css, /html\.x2md-wide-view \[data-app-frame\] main \+ aside\s*\{\s*display:\s*none !important/);
 });

@@ -21,7 +21,7 @@
     }
 
     function mountButton() {
-        if (document.getElementById(BUTTON_ID) || !document.querySelector('[data-testid="primaryColumn"]')) return;
+        if (document.getElementById(BUTTON_ID) || !document.querySelector('[data-testid="primaryColumn"], [data-app-frame] main')) return;
         const button = document.createElement("button");
         button.id = BUTTON_ID;
         button.type = "button";
