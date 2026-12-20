@@ -5,6 +5,14 @@
         if (testId === "bookmark") return "add";
 
         const aria = String(button?.getAttribute?.("aria-label") || "").replace(/\s+/g, " ").trim();
+        const bookmarkAction = button?.closest?.('[data-engagement-action="bookmark"]');
+        const isXdsBookmark = bookmarkAction?.getAttribute?.("data-engagement-action") === "bookmark" ||
+            /[。.]\s*(?:加入书签|添加书签|(?:add )?bookmarks?)$/i.test(aria) ||
+            /^(?:书签|Bookmark)$/i.test(aria);
+        const pressed = button?.getAttribute?.("aria-pressed");
+        if (isXdsBookmark && (pressed === "true" || pressed === "false")) {
+            return pressed === "true" ? "remove" : "add";
+        }
         if (/^remove bookmark$/i.test(aria) || aria === "移除书签" || aria === "取消书签") return "remove";
         if (/^(?:add )?bookmark$/i.test(aria) || aria === "书签" || aria === "添加书签") return "add";
         return "unknown";

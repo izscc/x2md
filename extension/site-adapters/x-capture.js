@@ -215,6 +215,10 @@ function isNotePageUrl(pathname) {
 // ─────────────────────────────────────────────
 function detectNoteUrl(article) {
     const ctx = article || activeDocument;
+    const currentStatus = activeLocation.pathname.match(/^\/([^/]+)\/status\/(\d+)/);
+    if (currentStatus && ctx.querySelector('[data-article-part="body"]')) {
+        return `${activeLocation.origin}/${currentStatus[1]}/article/${currentStatus[2]}`;
+    }
     // 找推文中指向 article 链接（两种格式均匹配）
     // 格式1: /i/article/{id}
     // 格式2: /{username}/article/{id}
@@ -396,7 +400,8 @@ function extractTweetTextBasic(article) {
 function detectAndExtractArticle() {
     // ── 触发条件：在 /i/article/ 页面，或页面包含 Note 的主容器 ──
     const isArticlePage = isNotePageUrl();
-    const hasNoteView = !!activeDocument.querySelector(
+    const xdsBody = activeDocument.querySelector('[data-article-part="body"]');
+    const hasNoteView = !!xdsBody || !!activeDocument.querySelector(
         '[data-testid="twitterArticleReadView"], [data-testid="twitterArticleRichTextView"]'
     );
 
@@ -404,13 +409,22 @@ function detectAndExtractArticle() {
 
     // ── 标题：Twitter Note 专用 data-testid ───────────
     const titleEl =
+        activeDocument.querySelector('[data-article-part="title"]') ||
         activeDocument.querySelector('[data-testid="twitter-article-title"]') ||
         activeDocument.querySelector('[data-testid="article-title"]') ||
         activeDocument.querySelector("h1");
     const articleTitle = titleEl ? titleEl.innerText.trim() : "";
 
     // ── 作者信息 ─────────────────────────────────────
-    const { author, handle } = extractAuthorBasic(null);
+    let { author, handle } = extractAuthorBasic(xdsBody?.closest?.("article") || null);
+    const xdsAuthor = xdsBody && activeLocation.pathname.match(/^\/([^/]+)\/(?:status|article)\/\d+/)?.[1];
+    if (xdsAuthor && xdsAuthor !== "i") {
+        handle = `@${xdsAuthor}`;
+        const authorScope = xdsBody.closest?.("article") || activeDocument;
+        const nameLink = [...authorScope.querySelectorAll(`a[href="/${xdsAuthor}"]`)]
+            .find((link) => link.innerText?.trim() && !link.innerText.trim().startsWith("@"));
+        author = nameLink?.innerText.trim() || author || handle;
+    }
     const timeEl = activeDocument.querySelector("time");
     const published = timeEl ? timeEl.getAttribute("datetime") : "";
 
@@ -418,6 +432,7 @@ function detectAndExtractArticle() {
     // 严格限制：只尝试抓取 Note 核心流，决不回退到普通的 <article> 避免将转赞评抓入。
     const readContainer = activeDocument.querySelector('[data-testid="twitterArticleReadView"]');
     const bodyContainer =
+        xdsBody ||
         activeDocument.querySelector('[data-testid="twitterArticleRichTextView"]') ||
         activeDocument.querySelector('[data-testid="longformRichTextComponent"]') ||
         readContainer ||
@@ -441,11 +456,17 @@ function detectAndExtractArticle() {
     let sourceUrl = activeLocation.href.split("?")[0];
     // 如果不是 /status/ 链接，从页面找推文来源
     if (!sourceUrl.includes("/status/")) {
-        const statusLink = activeDocument.querySelector('a[href*="/status/"]');
-        if (statusLink) {
-            const href = statusLink.getAttribute("href");
-            const m = href.match(/^(\/[^/]+\/status\/\d+)/);
-            if (m) sourceUrl = new URL(m[1], activeLocation.origin).href;
+        const xdsArticlePath = xdsBody &&
+            activeLocation.pathname.match(/^\/([^/]+)\/article\/(\d+)/);
+        if (xdsArticlePath && xdsArticlePath[1] !== "i") {
+            sourceUrl = `${activeLocation.origin}/${xdsArticlePath[1]}/status/${xdsArticlePath[2]}`;
+        } else {
+            const statusLink = activeDocument.querySelector('a[href*="/status/"]');
+            if (statusLink) {
+                const href = statusLink.getAttribute("href");
+                const m = href.match(/^(\/[^/]+\/status\/\d+)/);
+                if (m) sourceUrl = new URL(m[1], activeLocation.origin).href;
+            }
         }
     }
 
@@ -537,7 +558,8 @@ function detectAndExtractArticle() {
         images: extractedImages,
         image_alt_texts: extractImageAltTexts(bodyContainer),
         videos: finalVideos,
-        quote_tweet: extractQuoteTweetBasic(activeDocument) || extractRelatedTweetAfterArticleBasic(sourceUrl),
+        quote_tweet: extractQuoteTweetBasic(xdsBody || activeDocument) ||
+            (xdsBody ? null : extractRelatedTweetAfterArticleBasic(sourceUrl)),
         graphql_operation_ids: extractDiscoveredGraphQLOperationIds(),
     };
 }

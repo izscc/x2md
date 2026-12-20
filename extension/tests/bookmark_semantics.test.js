@@ -136,3 +136,28 @@ test("custom-menu programmatic bookmark click can skip the default save once", (
     target.click();
     assert.equal(saves, 1);
 });
+
+test("XDS counted bookmarks and unchanged labels follow aria-pressed before the click", () => {
+    for (const label of ["7 次加入书签。加入书签", "1,234 Bookmarks. Bookmark", "书签", "Bookmark"]) {
+        let saves = 0;
+        const target = button({ "aria-label": label, "aria-pressed": "false" });
+        bindBookmarkSaveListener(target, () => saves++, { schedule: immediately });
+        target.click();
+        assert.equal(saves, 1, label);
+        target.setAttribute("aria-pressed", "true");
+        assert.equal(getBookmarkButtonAction(target), "remove", label);
+        target.click();
+        assert.equal(saves, 1, "removing an XDS bookmark must not save again");
+    }
+});
+
+test("localized XDS bookmark wrappers use pressed state without matching unrelated buttons", () => {
+    const target = button({ "aria-label": "7 Signets", "aria-pressed": "false" });
+    target.closest = () => ({ getAttribute: () => "bookmark" });
+    assert.equal(getBookmarkButtonAction(target), "add");
+    target.setAttribute("aria-pressed", "true");
+    assert.equal(getBookmarkButtonAction(target), "remove");
+    assert.equal(getBookmarkButtonAction(button({ "aria-label": "Like", "aria-pressed": "false" })), "unknown");
+    const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "content_runtime.js"), "utf8");
+    assert.match(source, /\[data-engagement-action="bookmark"\] button/);
+});

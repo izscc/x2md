@@ -78,6 +78,8 @@
         // 书签按钮监听
         // ─────────────────────────────────────────────
         const BOOKMARK_SELECTORS = [
+            '[data-engagement-action="bookmark"] button',
+            'button[data-engagement-action="bookmark"]',
             '[data-testid="bookmark"]',
             '[data-testid="removeBookmark"]',
             '[aria-label="Bookmark"]',
@@ -307,7 +309,7 @@
                 return;
             }
             const waitForArticle = (retries = 0) => {
-                const ready = !!document.querySelector('[data-testid="twitterArticleRichTextView"], [data-testid="twitterArticleReadView"]');
+                const ready = !!document.querySelector('[data-article-part="body"], [data-testid="twitterArticleRichTextView"], [data-testid="twitterArticleReadView"]');
                 if (ready || retries >= 10) performCapture();
                 else setTimeout(() => waitForArticle(retries + 1), 500);
             };

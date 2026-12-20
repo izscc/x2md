@@ -372,3 +372,48 @@ test("normalize keeps the background legacy payload golden shape", () => {
 test("adapter exposes only capture and normalize", () => {
     assert.deepEqual(Object.keys(require("../site-adapters/x-capture.js")).sort(), ["capture", "normalize"]);
 });
+
+test("XDS article body saves complete Markdown on status and focus routes without using cited sources", () => {
+    delete global.getTwitterArticleCardTranslationTarget;
+    const markdown = "## A full article\n\n" + "Complete body with [reference](https://example.com/).\n\n".repeat(120);
+    const body = node({ text: markdown });
+    const title = node({ text: "XDS article title" });
+    const name = node({ text: "Alice" });
+    const quote = node({ attrs: { href: "/bob/status/999", tagName: "A" } });
+    const status = node({ attrs: { href: "/alice/status/123", tagName: "A" } });
+    const main = node({ attrs: { tagName: "ARTICLE" }, selectors: {
+        '[data-article-part="body"]': [body],
+        'a[href*="/status/"]': [quote, status],
+        'a[href="/alice"]': [name],
+    } });
+    body.closest = () => main;
+    main.contains = (element) => element === body;
+    const reply = node({ selectors: { 'a[href*="/status/"]': [quote] } });
+    const document = node({ selectors: {
+        '[data-article-part="body"]': [body],
+        '[data-article-part="title"]': [title],
+        h1: [node({ text: "X" })],
+        "article, [role='article']": [main],
+        'article, [role="article"]': [main, reply],
+        'a[href*="/status/"]': [quote, status],
+    } });
+    document.documentElement = { innerHTML: "" };
+    const originalExtractor = global.extractArticleMarkdown;
+    global.extractArticleMarkdown = (element) => {
+        assert.equal(element, body, "exclude intro, author bio, action counts and comments");
+        return markdown;
+    };
+    try {
+        for (const pathname of ["/alice/status/123", "/alice/article/123"]) {
+            const result = capture({ document, location: { origin: "https://x.com", href: `https://x.com${pathname}`, pathname }, trigger: main, graphqlOperationIds: {} });
+            assert.equal(result.content.type, "article");
+            assert.equal(result.source.url, "https://x.com/alice/status/123");
+            assert.equal(result.content.title, "XDS article title");
+            assert.equal(result.content.markdown, markdown);
+            assert.equal(result.relations?.quote, undefined, "do not append comments as article quotations");
+            assert.deepEqual(result.content.author, { name: "Alice", handle: "@alice" });
+        }
+    } finally {
+        global.extractArticleMarkdown = originalExtractor;
+    }
+});

@@ -1,6 +1,6 @@
 {
   "name": "x2md",
-  "version": "4.2.11",
+  "version": "4.2.12",
   "private": true,
   "scripts": {
     "dev": "electrobun dev",
